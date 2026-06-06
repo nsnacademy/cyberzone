@@ -3,11 +3,13 @@ from aiogram.filters import Command
 from aiogram.types import Message
 
 from config import BOT_TOKEN
-from services.sheets import is_admin
-from services.sheets import get_last_activations
+from services.sheets import get_winners_history, is_admin
+
 from services.sheets import get_stats
 from services.sheets import get_code_info
 from services.sheets import confirm_bonus_by_code
+
+from services.sheets import get_prize_by_place
 
 from services.sheets import get_raffle_users
 from services.sheets import save_raffle_winner
@@ -47,41 +49,7 @@ async def admin_panel(message: Message):
     )
 
 
-@router.message(lambda m: m.text == "📋 Последние активации")
-async def last_activations(message: Message):
 
-    if not is_admin(message.from_user.id):
-        return
-
-    activations = get_last_activations(10)
-
-    if not activations:
-
-        await message.answer(
-            "Активаций пока нет.",
-            reply_markup=back_keyboard
-        )
-        return
-
-    text = "📋 Последние активации\n\n"
-
-    for i, row in enumerate(
-        activations,
-        start=1
-    ):
-
-        text += (
-            f"{i}.\n"
-            f"Код: {row.get('Code', '-')}\n"
-            f"Карта: {row.get('Card_Type', '-')}\n"
-            f"Username: {row.get('Username', '-')}\n"
-            f"Дата: {row.get('Date', '-')}\n\n"
-        )
-
-    await message.answer(
-        text,
-        reply_markup=back_keyboard
-    )
 
 
 @router.message(lambda m: m.text == "📊 Статистика")
@@ -92,8 +60,40 @@ async def stats(message: Message):
 
     stats_data = get_stats()
 
+    raffle_data = get_raffle_stats()
+
+    users = get_raffle_users()
+
     text = (
-        "📊 Статистика\n\n"
+        "📊 CyberZone Статистика\n\n"
+        "━━━━━━━━━━━━━━\n\n"
+        "👥 Участники розыгрыша\n\n"
+        f"Всего: {raffle_data['total']}\n\n"
+        f"🥉 Bronze: {raffle_data['bronze']}\n"
+        f"🥈 Silver: {raffle_data['silver']}\n"
+        f"🥇 Gold: {raffle_data['gold']}\n\n"
+        f"✅ Использовали бонус:\n"
+        f"{raffle_data['confirmed']}\n\n"
+        "━━━━━━━━━━━━━━\n\n"
+        "🎟 Последние участники\n\n"
+    )
+
+    for user in users[-10:]:
+
+        username = user["username"]
+
+        if not username:
+            username = user["telegram_id"]
+
+        text += (
+            f"@{username} — "
+            f"{user['card_type']} "
+            f"(x{user['multiplier']})\n"
+        )
+
+    text += (
+        "\n━━━━━━━━━━━━━━\n\n"
+        "📦 Активации карт\n\n"
         f"Всего активаций: {stats_data['total']}\n\n"
         f"🥉 Bronze: {stats_data['bronze']}\n"
         f"🥈 Silver: {stats_data['silver']}\n"
@@ -106,28 +106,7 @@ async def stats(message: Message):
     )
 
 
-@router.message(lambda m: m.text == "📊 Участники розыгрыша")
-async def raffle_stats(message: Message):
 
-    if not is_admin(message.from_user.id):
-        return
-
-    stats = get_raffle_stats()
-
-    text = (
-        "🏆 Участники розыгрыша\n\n"
-        f"Всего участников: {stats['total']}\n\n"
-        f"🥉 Bronze: {stats['bronze']}\n"
-        f"🥈 Silver: {stats['silver']}\n"
-        f"🥇 Gold: {stats['gold']}\n\n"
-        f"✅ Подтвержден бонус:\n"
-        f"{stats['confirmed']}"
-    )
-
-    await message.answer(
-        text,
-        reply_markup=back_keyboard
-    )
 
 @router.message(lambda m: m.text == "🔍 Поиск кода")
 async def find_code(message: Message):
@@ -149,7 +128,7 @@ async def find_code(message: Message):
     )
 
 
-@router.message(lambda m: m.text == "✅ Подтвердить бонус")
+@router.message(lambda m: m.text == "✅ Бонус")
 async def confirm_bonus(message: Message):
 
     if not is_admin(message.from_user.id):
@@ -322,7 +301,7 @@ import random
 
 
 @router.message(
-    lambda m: m.text == "🎲 Провести основной розыгрыш"
+    lambda m: m.text == "🎲 Основной"
 )
 async def run_raffle(message: Message):
 
@@ -376,6 +355,11 @@ async def run_raffle(message: Message):
         start=1
     ):
 
+        prize = get_prize_by_place(
+            place,
+            "MAIN"
+        )
+
         save_raffle_winner(
             place,
             winner,
@@ -396,9 +380,9 @@ async def run_raffle(message: Message):
             await bot.send_message(
                 telegram_id,
                 f"🎉 Поздравляем!\n\n"
-                f"Вы стали победителем розыгрыша CyberZone.\n\n"
+                f"Вы стали победителем основного розыгрыша CyberZone.\n\n"
                 f"🏅 Место: {place}\n"
-                f"🎟 Карта: {winner['card_type']}\n\n"
+                f"🎁 Приз: {prize}\n\n"
                 f"Для получения приза обратитесь к администратору клуба.\n\n"
                 f"📍 Лачплеша 39B\n"
                 f"📞 +37127210222"
@@ -409,7 +393,127 @@ async def run_raffle(message: Message):
         except Exception as e:
 
             print(
-                "NOTIFY ERROR:",
+                "MAIN NOTIFY ERROR:",
+                telegram_id,
+                e
+            )
+
+            notify_status = "❌"
+
+        text += (
+            f"🏅 {place} место\n"
+            f"🎁 Приз: {prize}\n"
+            f"@{username}\n"
+            f"ID: {telegram_id}\n"
+            f"Карта: {winner['card_type']}\n"
+            f"Коэффициент: x{winner['multiplier']}\n"
+            f"Уведомление: {notify_status}\n\n"
+        )
+
+    text += (
+        "━━━━━━━━━━━━━━\n"
+        "✅ Победители сохранены в лист Winners как MAIN"
+    )
+
+    await message.answer(text)
+
+    await bot.session.close()
+
+
+@router.message(
+    lambda m: m.text == "👑 VIP"
+)
+async def run_vip_raffle(message: Message):
+
+    if not is_admin(message.from_user.id):
+        return
+
+    all_users = get_raffle_users()
+
+    users = []
+
+    for user in all_users:
+
+        if user["card_type"] == "Gold":
+
+            users.append(user)
+
+    if len(users) == 0:
+
+        await message.answer(
+            "❌ Нет участников Gold."
+        )
+        return
+
+    bot = Bot(BOT_TOKEN)
+
+    winners = []
+
+    available_users = users.copy()
+
+    winners_count = min(
+        3,
+        len(available_users)
+    )
+
+    for _ in range(winners_count):
+
+        pool = []
+
+        for user in available_users:
+
+            pool.extend(
+                [user] * user["multiplier"]
+            )
+
+        winner = random.choice(pool)
+
+        winners.append(winner)
+
+        available_users.remove(
+            winner
+        )
+
+    text = (
+        "👑 РЕЗУЛЬТАТЫ VIP-РОЗЫГРЫША\n\n"
+    )
+
+    for place, winner in enumerate(
+        winners,
+        start=1
+    ):
+
+        save_raffle_winner(
+            place,
+            winner,
+            "VIP"
+        )
+
+        username = winner["username"]
+
+        if not username:
+            username = "Без username"
+
+        telegram_id = int(
+            winner["telegram_id"]
+        )
+
+        try:
+
+            await bot.send_message(
+                telegram_id,
+                f"👑 Поздравляем!\n\n"
+                f"Вы стали победителем VIP-розыгрыша CyberZone.\n\n"
+                f"🏅 Место: {place}\n\n"
+                f"Для получения приза обратитесь к администратору клуба."
+            )
+
+            notify_status = "✅"
+
+        except Exception as e:
+
+            print(
+                "VIP NOTIFY ERROR:",
                 telegram_id,
                 e
             )
@@ -420,16 +524,58 @@ async def run_raffle(message: Message):
             f"🏅 {place} место\n"
             f"@{username}\n"
             f"ID: {telegram_id}\n"
-            f"Карта: {winner['card_type']}\n"
             f"Коэффициент: x{winner['multiplier']}\n"
             f"Уведомление: {notify_status}\n\n"
         )
 
     text += (
         "━━━━━━━━━━━━━━\n"
-        "✅ Победители сохранены в лист Winners"
+        "✅ Победители сохранены в лист Winners как VIP"
     )
 
     await message.answer(text)
 
     await bot.session.close()
+
+
+@router.message(
+    lambda m: m.text == "🏆 Победители"
+)
+async def winners_history(message: Message):
+
+    if not is_admin(message.from_user.id):
+        return
+
+    winners = get_winners_history()
+
+    if not winners:
+
+        await message.answer(
+            "❌ История победителей пуста.",
+            reply_markup=back_keyboard
+        )
+        return
+
+    text = "🏆 ИСТОРИЯ ПОБЕДИТЕЛЕЙ\n\n"
+
+    for row in winners:
+
+        text += (
+            f"📅 {row.get('Date', '-')}\n"
+            f"🏅 Место: {row.get('Place', '-')}\n"
+            f"🎁 Приз: {row.get('Prize', '-')}\n"
+            f"👤 {row.get('Username', '-')}\n"
+            f"🆔 {row.get('Telegram_ID', '-')}\n"
+            f"🎟 {row.get('Card_Type', '-')}\n"
+            f"🎯 x{row.get('Multiplier', '-')}\n"
+            f"🏆 {row.get('Raffle_Type', '-')}\n\n"
+            f"━━━━━━━━━━━━━━\n\n"
+        )
+
+    if len(text) > 4000:
+        text = text[:3900] + "\n\n..."
+
+    await message.answer(
+        text,
+        reply_markup=back_keyboard
+    )

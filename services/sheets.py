@@ -3,6 +3,8 @@ import gspread
 from google.oauth2.service_account import Credentials
 from datetime import datetime
 
+import time
+
 from config import SPREADSHEET_ID
 
 SCOPES = [
@@ -11,15 +13,33 @@ SCOPES = [
 ]
 
 
+import time
+
 def get_client():
 
-    creds = Credentials.from_service_account_file(
-        "credentials.json",
-        scopes=SCOPES
+    for _ in range(3):
+
+        try:
+
+            creds = Credentials.from_service_account_file(
+                "credentials.json",
+                scopes=SCOPES
+            )
+
+            return gspread.authorize(creds)
+
+        except Exception as e:
+
+            print(
+                "GOOGLE CONNECTION ERROR:",
+                e
+            )
+
+            time.sleep(2)
+
+    raise Exception(
+        "Google Sheets connection failed"
     )
-
-    return gspread.authorize(creds)
-
 
 def get_sheet():
 
@@ -52,6 +72,19 @@ def get_users_sheet():
     )
 
     return sheet.worksheet("Users")
+
+
+def get_winners_sheet():
+
+    client = get_client()
+
+    sheet = client.open_by_key(
+        SPREADSHEET_ID
+    )
+
+    return sheet.worksheet(
+        "Winners"
+    )
 
 
 def save_user(
@@ -690,17 +723,15 @@ def get_raffle_users():
 
     return users
 
-def get_winners_sheet():
+def get_winners_history(limit=50):
 
-    client = get_client()
+    worksheet = get_winners_sheet() # type: ignore
 
-    sheet = client.open_by_key(
-        SPREADSHEET_ID
-    )
+    records = worksheet.get_all_records()
 
-    return sheet.worksheet(
-        "Winners"
-    )
+    records.reverse()
+
+    return records[:limit]
 
 
 def save_raffle_winner(
@@ -709,7 +740,12 @@ def save_raffle_winner(
         raffle_type="MAIN"
 ):
 
-    worksheet = get_winners_sheet()
+    worksheet = get_winners_sheet() # type: ignore
+
+    prize = get_prize_by_place(
+        place,
+        raffle_type
+    )
 
     worksheet.append_row([
         datetime.now().strftime(
@@ -720,5 +756,39 @@ def save_raffle_winner(
         user["telegram_id"],
         user["card_type"],
         user["multiplier"],
-        raffle_type
+        raffle_type,
+        prize
     ])
+
+
+def get_prize_by_place(
+        place,
+        raffle_type
+):
+
+    client = get_client()
+
+    sheet = client.open_by_key(
+        SPREADSHEET_ID
+    )
+
+    worksheet = sheet.worksheet(
+        "Raffle_Prizes"
+    )
+
+    records = worksheet.get_all_records()
+
+    for row in records:
+
+        if (
+            str(row.get("Place")) == str(place)
+            and
+            str(row.get("Type")).upper() == raffle_type.upper()
+        ):
+
+            return row.get(
+                "Prize",
+                "TBD"
+            )
+
+    return "TBD"

@@ -1,37 +1,31 @@
-from aiogram.types import ReplyKeyboardMarkup
 from aiogram.types import KeyboardButton
+from aiogram.types import ReplyKeyboardMarkup
 
 
 admin_keyboard = ReplyKeyboardMarkup(
     keyboard=[
         [
             KeyboardButton(
-                text="📋 Последние активации"
-            )
-        ],
-        [
-            KeyboardButton(
                 text="📊 Статистика"
-            )
-        ],
-        [
+            ),
             KeyboardButton(
-                text="📊 Участники розыгрыша"
+                text="🏆 Победители"
             )
         ],
         [
             KeyboardButton(
                 text="🔍 Поиск кода"
+            ),
+            KeyboardButton(
+                text="✅ Бонус"
             )
         ],
         [
             KeyboardButton(
-                text="✅ Подтвердить бонус"
-            )
-        ],
-        [
+                text="🎲 Основной"
+            ),
             KeyboardButton(
-                text="🎲 Провести основной розыгрыш"
+                text="👑 VIP"
             )
         ]
     ],
