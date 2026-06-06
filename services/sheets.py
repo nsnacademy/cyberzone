@@ -14,6 +14,8 @@ SCOPES = [
 
 
 import time
+import os
+import json
 
 def get_client():
 
@@ -21,8 +23,12 @@ def get_client():
 
         try:
 
-            creds = Credentials.from_service_account_file(
-                "credentials.json",
+            creds_dict = json.loads(
+                os.getenv("GOOGLE_CREDENTIALS")
+            )
+
+            creds = Credentials.from_service_account_info(
+                creds_dict,
                 scopes=SCOPES
             )
 
