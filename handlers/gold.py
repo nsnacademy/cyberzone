@@ -316,7 +316,7 @@ async def main_prize(message: Message):
     )
 
 
-@router.message(lambda m: m.text == "📋 Мои привилегии")
+@router.message(lambda m: m.text == "📋 Привилегии")
 async def privileges(message: Message):
 
     card_type = get_user_card_type(

@@ -39,15 +39,13 @@ gold_pass_keyboard = ReplyKeyboardMarkup(
     keyboard=[
         [
             KeyboardButton(text="🏆 VIP-розыгрыш"),
-            KeyboardButton(text="🎯 Главный приз")
-        ],
-        [
             KeyboardButton(text="📋 Привилегии"),
-            KeyboardButton(text="⭐ Статус Gold")
         ],
         [
+            KeyboardButton(text="⭐ Статус Gold"),
             KeyboardButton(text="⬅ Назад")
-        ]
+        ],
+        
     ],
     resize_keyboard=True
 )
