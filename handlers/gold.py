@@ -366,7 +366,7 @@ async def location(message: Message):
     )
 
 
-@router.message(lambda m: m.text == "💬 Контакты")
+@router.message(lambda m: m.text == "📞 Контакты")
 async def contacts(message: Message):
 
     await message.answer(
